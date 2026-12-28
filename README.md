@@ -1,1 +1,1 @@
-# CompatPrint
+# CompatPrint; a generic macos printer setup utility for basic functions without contacting manufacturer servers. 
