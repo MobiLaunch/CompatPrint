@@ -26,10 +26,11 @@ enum CUPSQueueParser {
             let text = String(line)
             guard text.hasPrefix("printer ") else { return nil }
             let remainder = text.dropFirst("printer ".count)
-            guard let separator = remainder.range(of: " is ") else { return nil }
-            let name = String(remainder[..<separator.lowerBound])
-            let status = String(remainder[separator.upperBound...])
-            guard !name.isEmpty else { return nil }
+            let fields = remainder.split(maxSplits: 1, whereSeparator: \.isWhitespace)
+            guard fields.count == 2 else { return nil }
+            let name = String(fields[0])
+            let status = String(fields[1])
+            guard !name.isEmpty, !status.isEmpty else { return nil }
             return PrinterQueue(
                 name: name,
                 isAcceptingJobs: !status.localizedCaseInsensitiveContains("disabled"),
