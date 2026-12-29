@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var printerStore: PrinterStore
+    @EnvironmentObject private var discoveryStore: BonjourPrinterDiscoveryStore
     @State private var selection = "overview"
 
     var body: some View {
@@ -23,10 +24,14 @@ struct ContentView: View {
                 }
             }
             .environmentObject(printerStore)
+            .environmentObject(discoveryStore)
         }
         .toolbar {
             ToolbarItem {
-                Button { Task { await printerStore.refresh() } } label: {
+                Button {
+                    Task { await printerStore.refresh() }
+                    discoveryStore.restart()
+                } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
             }
@@ -36,6 +41,8 @@ struct ContentView: View {
 
 private struct OverviewView: View {
     @EnvironmentObject private var printerStore: PrinterStore
+    @EnvironmentObject private var discoveryStore: BonjourPrinterDiscoveryStore
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -45,6 +52,7 @@ private struct OverviewView: View {
                 }
                 HStack(spacing: 14) {
                     SummaryCard(title: "Configured printers", value: "\(printerStore.printers.count)", symbol: "printer")
+                    SummaryCard(title: "Network printers", value: "\(discoveryStore.services.count)", symbol: "dot.radiowaves.left.and.right")
                     SummaryCard(title: "Cloud required", value: "No", symbol: "wifi.slash")
                 }
                 GroupBox {
@@ -53,7 +61,7 @@ private struct OverviewView: View {
                         if let error = printerStore.errorMessage {
                             Text(error).foregroundStyle(.red)
                         } else if printerStore.printers.isEmpty {
-                            Text("No configured CUPS queues found. Network discovery is coming next.").foregroundStyle(.secondary)
+                            Text("No configured CUPS queues found.").foregroundStyle(.secondary)
                         } else {
                             ForEach(printerStore.printers) { printer in
                                 HStack {
@@ -65,12 +73,40 @@ private struct OverviewView: View {
                                 }
                             }
                         }
-                        Button("Refresh printer list") { Task { await printerStore.refresh() } }
+                        Button("Refresh configured queues") { Task { await printerStore.refresh() } }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 4)
                 }
-                Text("Early prototype: a listed queue confirms macOS configuration, not successful printing or full device compatibility.")
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Label("Network discovery", systemImage: "dot.radiowaves.left.and.right").font(.headline)
+                            Spacer()
+                            Button("Scan again") { discoveryStore.restart() }
+                        }
+                        Text(discoveryStore.statusMessage).font(.subheadline).foregroundStyle(.secondary)
+                        if discoveryStore.services.isEmpty {
+                            Text("Discovered devices will appear here. Bonjour IPP discovery does not yet verify printer capabilities or install a queue.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        } else {
+                            ForEach(discoveryStore.services) { service in
+                                HStack {
+                                    Image(systemName: "printer")
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(service.name)
+                                        Text(service.domain).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text(service.protocolLabel).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4)
+                }
+                Text("A discovered Bonjour service is not yet proof of print compatibility. CompatPrint will inspect IPP capabilities before recommending setup.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             .padding(28)
@@ -81,11 +117,26 @@ private struct OverviewView: View {
 
 private struct PrinterListView: View {
     @EnvironmentObject private var printerStore: PrinterStore
+    @EnvironmentObject private var discoveryStore: BonjourPrinterDiscoveryStore
+
     var body: some View {
         List {
+            Section("Discovered on the local network") {
+                if discoveryStore.services.isEmpty {
+                    ContentUnavailableView("No network printers found", systemImage: "dot.radiowaves.left.and.right", description: Text(discoveryStore.statusMessage))
+                } else {
+                    ForEach(discoveryStore.services) { service in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label(service.name, systemImage: "printer")
+                            Text("\(service.protocolLabel) · \(service.domain)").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 3)
+                    }
+                }
+            }
             Section("Configured on this Mac") {
                 if printerStore.printers.isEmpty {
-                    ContentUnavailableView("No printer queues", systemImage: "printer", description: Text("Refresh to check the macOS print system. Automatic network discovery is not implemented yet."))
+                    ContentUnavailableView("No printer queues", systemImage: "printer", description: Text("No configured CUPS queues were found."))
                 } else {
                     ForEach(printerStore.printers) { printer in
                         VStack(alignment: .leading, spacing: 4) {

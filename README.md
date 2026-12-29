@@ -6,7 +6,7 @@ CompatPrint aims to make basic printing and scanning work through open standards
 
 ## Current status
 
-Early foundation. The current prototype can inspect locally configured CUPS printer queues. Network discovery, IPP capability negotiation, queue installation, document printing, and scanning are planned stages—not implemented claims.
+The prototype can inspect locally configured CUPS queues and discover Bonjour-advertised IPP/IPPS printer services on the local network. Discovery identifies advertised services only; IPP capability checks, queue installation, document printing, and scanning are not yet implemented.
 
 ## Principles
 
@@ -34,8 +34,8 @@ Create a local app bundle with `./scripts/package-app.sh`. The bundle is written
 ## Roadmap
 
 1. [x] SwiftUI application shell and local CUPS queue inspection
-2. [ ] Bonjour printer discovery
-3. [ ] IPP endpoint and capability inspection
+2. [x] Bonjour discovery for IPP and IPPS services
+3. [ ] IPP endpoint resolution and capability inspection
 4. [ ] Driverless queue setup with explicit user confirmation
 5. [ ] PDF/image printing and monochrome options
 6. [ ] Scanner discovery using ImageCaptureCore and eSCL

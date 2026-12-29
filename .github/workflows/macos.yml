@@ -20,6 +20,13 @@ jobs:
         run: swift test
       - name: Package app
         run: ./scripts/package-app.sh
+      - name: Validate app bundle structure
+        run: |
+          plutil -lint dist/CompatPrint.app/Contents/Info.plist
+          test -x dist/CompatPrint.app/Contents/MacOS/CompatPrint
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' dist/CompatPrint.app/Contents/Info.plist)" = "CompatPrint"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundlePackageType' dist/CompatPrint.app/Contents/Info.plist)" = "APPL"
+          /usr/bin/file dist/CompatPrint.app/Contents/MacOS/CompatPrint
       - name: Upload app bundle
         uses: actions/upload-artifact@v4
         with:
